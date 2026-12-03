@@ -1,8 +1,6 @@
 import type { StoryRecord } from '../db/storiesDb';
 import {
-  getAllowPeek,
   loadPersonalWords,
-  setAllowPeek,
   setPersonalWords,
 } from './spellSettings';
 
@@ -18,7 +16,6 @@ export interface KidWordBackup {
   stories: StoryRecord[];
   settings: {
     parentPin: string;
-    allowPeek: boolean;
     whatsappContacts: WhatsAppContact[];
     personalWords: string[];
   };
@@ -90,7 +87,6 @@ export function exportFullBackupJson(stories: StoryRecord[]): void {
     stories,
     settings: {
       parentPin: getParentPin(),
-      allowPeek: getAllowPeek(),
       whatsappContacts: loadWhatsAppContacts(),
       personalWords: loadPersonalWords(),
     },
@@ -126,7 +122,6 @@ export function parseBackupJson(rawText: string): KidWordBackup {
 
   const settings = parsed.settings ?? {
     parentPin: DEFAULT_PIN,
-    allowPeek: true,
     whatsappContacts: [],
     personalWords: [],
   };
@@ -140,7 +135,6 @@ export function parseBackupJson(rawText: string): KidWordBackup {
         typeof settings.parentPin === 'string' && /^\d{4}$/.test(settings.parentPin)
           ? settings.parentPin
           : DEFAULT_PIN,
-      allowPeek: typeof settings.allowPeek === 'boolean' ? settings.allowPeek : true,
       whatsappContacts: Array.isArray(settings.whatsappContacts)
         ? settings.whatsappContacts.filter(
             (c): c is WhatsAppContact =>
@@ -160,7 +154,6 @@ export function parseBackupJson(rawText: string): KidWordBackup {
 
 export function applyBackupSettings(settings: KidWordBackup['settings']): void {
   setParentPin(settings.parentPin);
-  setAllowPeek(settings.allowPeek);
   saveWhatsAppContacts(settings.whatsappContacts);
   setPersonalWords(settings.personalWords);
 }

@@ -41,7 +41,7 @@ import {
   type KidWordBackup,
   type WhatsAppContact,
 } from './utils/parentSettings';
-import { addPersonalWord, getAllowPeek, loadPersonalWords } from './utils/spellSettings';
+import { addPersonalWord, loadPersonalWords } from './utils/spellSettings';
 import type {
   SpellTargetSurface,
   SpellWorkerRequest,
@@ -99,7 +99,6 @@ export function App() {
   const [isFocusMode, setIsFocusMode] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [clickedSpellError, setClickedSpellError] = useState<ClickedSpellError | null>(null);
-  const [allowPeek, setAllowPeekState] = useState<boolean>(() => getAllowPeek());
   const [contacts, setContacts] = useState<WhatsAppContact[]>(() => loadWhatsAppContacts());
   const [isParentSettingsOpen, setIsParentSettingsOpen] = useState(false);
   const [isShareOpen, setIsShareOpen] = useState(false);
@@ -648,7 +647,6 @@ export function App() {
       }
       setStories(all);
       setContacts(backup.settings.whatsappContacts);
-      setAllowPeekState(backup.settings.allowPeek);
       reloadWorkerPersonalWords(backup.settings.personalWords);
       loadStoryIntoEditor(all[0]);
     },
@@ -932,8 +930,6 @@ export function App() {
         stories={stories}
         contacts={contacts}
         onContactsChange={handleContactsChange}
-        allowPeek={allowPeek}
-        onAllowPeekChange={setAllowPeekState}
         onPersonalWordsChanged={reloadWorkerPersonalWords}
         onRestoreBackup={handleRestoreBackup}
       />
@@ -950,7 +946,6 @@ export function App() {
       {/* Spelling Detective Word Workbench Popover */}
       <SpellingDetectivePopover
         error={clickedSpellError}
-        allowPeek={allowPeek}
         onClose={() => setClickedSpellError(null)}
         onReplaceWord={handleReplaceSpellWord}
         onAddPersonalWord={handleAddPersonalWord}

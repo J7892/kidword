@@ -24,7 +24,6 @@ import {
 import {
   loadPersonalWords,
   removePersonalWord,
-  setAllowPeek,
 } from '../utils/spellSettings';
 
 interface ParentSettingsModalProps {
@@ -33,8 +32,6 @@ interface ParentSettingsModalProps {
   stories: StoryRecord[];
   contacts: WhatsAppContact[];
   onContactsChange: (next: WhatsAppContact[]) => void;
-  allowPeek: boolean;
-  onAllowPeekChange: (next: boolean) => void;
   onPersonalWordsChanged: (words: string[]) => void;
   onRestoreBackup: (backup: KidWordBackup) => Promise<void>;
 }
@@ -45,8 +42,6 @@ export function ParentSettingsModal({
   stories,
   contacts,
   onContactsChange,
-  allowPeek,
-  onAllowPeekChange,
   onPersonalWordsChanged,
   onRestoreBackup,
 }: ParentSettingsModalProps) {
@@ -197,12 +192,6 @@ export function ParentSettingsModal({
 
   const handleRemoveContact = (id: string) => {
     onContactsChange(contacts.filter((c) => c.id !== id));
-  };
-
-  const handleTogglePeek = () => {
-    const next = !allowPeek;
-    setAllowPeek(next);
-    onAllowPeekChange(next);
   };
 
   const handleRemoveWord = (word: string) => {
@@ -524,21 +513,6 @@ export function ParentSettingsModal({
           {/* 2. Spellchecker Settings */}
           <section className="space-y-3">
             <h3 className="text-base font-bold">Spelling Detective</h3>
-
-            <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3" style={{ borderColor: 'var(--toolbar-border)' }}>
-              <div>
-                <div className="text-sm font-bold">Allow 3-Second Peek in Spellchecker</div>
-                <div className="text-xs" style={{ color: 'var(--ink-muted)' }}>
-                  Lets your child briefly peek at the full spelling for 3 seconds.
-                </div>
-              </div>
-              <input
-                type="checkbox"
-                checked={allowPeek}
-                onChange={handleTogglePeek}
-                className="h-5 w-5 cursor-pointer accent-blue-600"
-              />
-            </label>
 
             <div>
               <div className="mb-2 text-sm font-bold">

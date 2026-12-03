@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
-  Eye,
   HelpCircle,
   Lightbulb,
   Mic,
-  Sparkles,
   Volume2,
   X,
 } from 'lucide-react';
@@ -14,7 +12,6 @@ import { speakWordNaturally } from '../utils/speechVoice';
 
 interface SpellingDetectivePopoverProps {
   error: ClickedSpellError | null;
-  allowPeek: boolean;
   onClose: () => void;
   onReplaceWord: (error: ClickedSpellError, replacement: string) => void;
   onAddPersonalWord: (word: string) => void;
@@ -151,7 +148,6 @@ function buildInitialSlots(typed: string, target: string): WorkbenchSlot[] {
 
 export function SpellingDetectivePopover({
   error,
-  allowPeek,
   onClose,
   onReplaceWord,
   onAddPersonalWord,
@@ -176,7 +172,6 @@ export function SpellingDetectivePopover({
   const [audioCandidates, setAudioCandidates] = useState<string[]>([]);
   const [showNotRightMenu, setShowNotRightMenu] = useState(false);
   const [isLookingUp, setIsLookingUp] = useState(false);
-  const [peekSecondsLeft, setPeekSecondsLeft] = useState<number | null>(null);
   const [isListening, setIsListening] = useState(false);
   const [voiceError, setVoiceError] = useState('');
   const [isOnline, setIsOnline] = useState(() =>
@@ -227,7 +222,6 @@ export function SpellingDetectivePopover({
       setIsShaking(false);
       setIsSolved(false);
       setFeedbackMsg('');
-      setPeekSecondsLeft(null);
 
       if (!nextTarget) {
         setLockedTarget(null);
@@ -294,29 +288,9 @@ export function SpellingDetectivePopover({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [error?.id]);
 
-  // Handle 3-second peek countdown & refocus first empty box when peek finishes
-  useEffect(() => {
-    if (peekSecondsLeft === null) return;
-    if (peekSecondsLeft <= 0) {
-      pendingAutoFocusRef.current = true;
-      setPeekSecondsLeft(null);
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      setPeekSecondsLeft((prev) => {
-        if (prev !== null && prev > 1) return prev - 1;
-        pendingAutoFocusRef.current = true;
-        return null;
-      });
-    }, 1000);
-    return () => window.clearTimeout(timer);
-  }, [peekSecondsLeft]);
-
-  const isPeeking = peekSecondsLeft !== null && peekSecondsLeft > 0;
-
   // Focus the first blank input AFTER the slot inputs have mounted and are enabled
   useEffect(() => {
-    if (!pendingAutoFocusRef.current || !lockedTarget || slots.length === 0 || isPeeking) {
+    if (!pendingAutoFocusRef.current || !lockedTarget || slots.length === 0) {
       return;
     }
 
@@ -345,7 +319,7 @@ export function SpellingDetectivePopover({
       pendingAutoFocusRef.current = false;
     }, 35);
     return () => window.clearTimeout(confirmTimer);
-  }, [slots, lockedTarget, isPeeking]);
+  }, [slots, lockedTarget]);
 
   // Close on Escape or clicking outside the card
   useEffect(() => {
@@ -529,7 +503,7 @@ export function SpellingDetectivePopover({
   );
 
   const handleCharacterEntry = (idx: number, rawChar: string) => {
-    if (isSolved || isEvaluating || isPeeking) return;
+    if (isSolved || isEvaluating) return;
     if (!VALID_SLOT_CHAR.test(rawChar)) return;
 
     const slot = slots[idx];
@@ -564,7 +538,7 @@ export function SpellingDetectivePopover({
   };
 
   const handleSlotKeyDown = (idx: number, e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (isSolved || isEvaluating || isPeeking) return;
+    if (isSolved || isEvaluating) return;
 
     if (e.key === 'Escape') {
       e.preventDefault();
@@ -633,7 +607,7 @@ export function SpellingDetectivePopover({
 
   // Reveal 1 helpful letter per click while keeping at least 1 blank for the child
   const handleRevealOneHint = () => {
-    if (isSolved || isEvaluating || isPeeking) return;
+    if (isSolved || isEvaluating) return;
     const unlockedIndices = slots
       .map((s, i) => (!s.locked ? i : -1))
       .filter((i) => i !== -1);
@@ -905,8 +879,8 @@ export function SpellingDetectivePopover({
                     autoComplete="off"
                     autoCapitalize="off"
                     spellCheck={false}
-                    disabled={isSolved || isEvaluating || isPeeking}
-                    value={isPeeking ? '' : slot.value}
+                    disabled={isSolved || isEvaluating}
+                    value={slot.value}
                     aria-label={`Letter ${idx + 1} of ${slots.length}`}
                     onKeyDown={(e) => handleSlotKeyDown(idx, e)}
                     onChange={(e) => {
@@ -918,14 +892,6 @@ export function SpellingDetectivePopover({
                     }}
                     className={`h-10 w-9 rounded-xl border-2 text-center text-lg font-bold shadow-xs transition focus:outline-none ${flashClasses}`}
                   />
-                  {isPeeking && (
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 flex items-center justify-center text-lg font-bold text-purple-600/75"
-                    >
-                      {slot.targetChar}
-                    </span>
-                  )}
                 </div>
               );
             })}
@@ -958,7 +924,7 @@ export function SpellingDetectivePopover({
                 <span>Hear the word</span>
               </button>
 
-              {unlockedCount >= 2 && !isPeeking && (
+              {unlockedCount >= 2 && (
                 <button
                   type="button"
                   onClick={handleRevealOneHint}
@@ -966,27 +932,6 @@ export function SpellingDetectivePopover({
                 >
                   <Lightbulb className="h-4 w-4" aria-hidden="true" />
                   <span>Give me a hint (1 letter)</span>
-                </button>
-              )}
-
-              {allowPeek && unlockedCount >= 1 && (
-                <button
-                  type="button"
-                  disabled={isPeeking}
-                  onClick={() => setPeekSecondsLeft(3)}
-                  className="flex h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-purple-300 bg-purple-100 px-3 text-sm font-bold text-purple-950 transition hover:bg-purple-200 disabled:cursor-default"
-                >
-                  {isPeeking ? (
-                    <>
-                      <Sparkles className="h-4 w-4" aria-hidden="true" />
-                      <span>Peeking... ({peekSecondsLeft}s)</span>
-                    </>
-                  ) : (
-                    <>
-                      <Eye className="h-4 w-4" aria-hidden="true" />
-                      <span>3-Second Peek</span>
-                    </>
-                  )}
                 </button>
               )}
 
