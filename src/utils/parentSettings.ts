@@ -15,37 +15,12 @@ export interface KidWordBackup {
   exportedAt: string;
   stories: StoryRecord[];
   settings: {
-    parentPin: string;
     whatsappContacts: WhatsAppContact[];
     personalWords: string[];
   };
 }
 
-const PIN_KEY = 'kidword-parent-pin';
 const CONTACTS_KEY = 'kidword-whatsapp-contacts';
-const DEFAULT_PIN = '1234';
-
-export function getParentPin(): string {
-  try {
-    const raw = localStorage.getItem(PIN_KEY);
-    if (raw && /^\d{4}$/.test(raw)) {
-      return raw;
-    }
-  } catch {
-    // Ignore storage errors
-  }
-  return DEFAULT_PIN;
-}
-
-export function setParentPin(pin: string): boolean {
-  if (!/^\d{4}$/.test(pin)) return false;
-  try {
-    localStorage.setItem(PIN_KEY, pin);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 export function normalizePhone(raw: string): string {
   return raw.replace(/\D/g, '');
@@ -86,7 +61,6 @@ export function exportFullBackupJson(stories: StoryRecord[]): void {
     exportedAt: new Date().toISOString(),
     stories,
     settings: {
-      parentPin: getParentPin(),
       whatsappContacts: loadWhatsAppContacts(),
       personalWords: loadPersonalWords(),
     },
@@ -121,7 +95,6 @@ export function parseBackupJson(rawText: string): KidWordBackup {
   );
 
   const settings = parsed.settings ?? {
-    parentPin: DEFAULT_PIN,
     whatsappContacts: [],
     personalWords: [],
   };
@@ -131,10 +104,6 @@ export function parseBackupJson(rawText: string): KidWordBackup {
     exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt : new Date().toISOString(),
     stories: validStories,
     settings: {
-      parentPin:
-        typeof settings.parentPin === 'string' && /^\d{4}$/.test(settings.parentPin)
-          ? settings.parentPin
-          : DEFAULT_PIN,
       whatsappContacts: Array.isArray(settings.whatsappContacts)
         ? settings.whatsappContacts.filter(
             (c): c is WhatsAppContact =>
@@ -153,7 +122,6 @@ export function parseBackupJson(rawText: string): KidWordBackup {
 }
 
 export function applyBackupSettings(settings: KidWordBackup['settings']): void {
-  setParentPin(settings.parentPin);
   saveWhatsAppContacts(settings.whatsappContacts);
   setPersonalWords(settings.personalWords);
 }

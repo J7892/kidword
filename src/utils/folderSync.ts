@@ -1,7 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { StoryRecord } from '../db/storiesDb';
 import {
-  getParentPin,
   loadWhatsAppContacts,
   type KidWordBackup,
   type WhatsAppContact,
@@ -124,7 +123,6 @@ async function writeJsonFile(
 
 export function getCurrentSettingsSnapshot(): KidWordBackup['settings'] {
   return {
-    parentPin: getParentPin(),
     whatsappContacts: loadWhatsAppContacts(),
     personalWords: loadPersonalWords(),
   };
@@ -208,10 +206,6 @@ export async function readBackupFromDirectory(dirHandle: FileSystemDirectoryHand
         const parsed = JSON.parse(await file.text()) as Partial<KidWordBackup['settings']>;
         if (parsed && typeof parsed === 'object') {
           settings = {
-            parentPin:
-              typeof parsed.parentPin === 'string' && /^\d{4}$/.test(parsed.parentPin)
-                ? parsed.parentPin
-                : '1234',
             whatsappContacts: Array.isArray(parsed.whatsappContacts)
               ? parsed.whatsappContacts.filter(
                   (c): c is WhatsAppContact =>

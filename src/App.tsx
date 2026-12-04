@@ -1168,7 +1168,7 @@ export function App() {
         onOpenParentSettings={() => void handleOpenParentSettings()}
       />
 
-      {/* Parent Settings Modal (4-digit PIN) */}
+      {/* Parent Settings Modal */}
       <ParentSettingsModal
         isOpen={isParentSettingsOpen}
         onClose={() => setIsParentSettingsOpen(false)}
@@ -1186,7 +1186,6 @@ export function App() {
         onReconnectFolder={handleReconnectFolder}
         onDisconnectFolder={handleDisconnectFolder}
         onImportFromFolder={handleImportFromFolder}
-        onSettingsChanged={syncSettingsIfConnected}
       />
 
       {/* WhatsApp Share Modal */}

@@ -4,7 +4,6 @@ import {
   Download,
   FolderOpen,
   FolderSync,
-  KeyRound,
   Pencil,
   Plus,
   Shield,
@@ -18,10 +17,8 @@ import type { StoryRecord } from '../db/storiesDb';
 import {
   applyBackupSettings,
   exportFullBackupJson,
-  getParentPin,
   normalizePhone,
   parseBackupJson,
-  setParentPin,
   type KidWordBackup,
   type WhatsAppContact,
 } from '../utils/parentSettings';
@@ -44,7 +41,6 @@ interface ParentSettingsModalProps {
   onReconnectFolder: () => Promise<boolean>;
   onDisconnectFolder: () => Promise<void>;
   onImportFromFolder: () => Promise<number>;
-  onSettingsChanged: () => void;
 }
 
 export function ParentSettingsModal({
@@ -61,14 +57,9 @@ export function ParentSettingsModal({
   onReconnectFolder,
   onDisconnectFolder,
   onImportFromFolder,
-  onSettingsChanged,
 }: ParentSettingsModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const [isUnlocked, setIsUnlocked] = useState(false);
-  const [pinInput, setPinInput] = useState('');
-  const [pinError, setPinError] = useState('');
 
   // Contact form state
   const [newName, setNewName] = useState('');
@@ -80,38 +71,17 @@ export function ParentSettingsModal({
   // Personal dictionary state
   const [personalWords, setPersonalWordsState] = useState<string[]>([]);
 
-  // Change PIN state
-  const [nextPin, setNextPin] = useState('');
-  const [pinSavedMsg, setPinSavedMsg] = useState('');
-
   // Backup status
   const [backupMsg, setBackupMsg] = useState('');
   const [folderMsg, setFolderMsg] = useState('');
-
-  // Forgot PIN math challenge
-  const [mathChallenge, setMathChallenge] = useState<{
-    a: number;
-    b: number;
-    c: number;
-    answer: number;
-  } | null>(null);
-  const [mathInput, setMathInput] = useState('');
-  const [mathError, setMathError] = useState('');
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
 
     if (isOpen && !dialog.open) {
-      setIsUnlocked(false);
-      setPinInput('');
-      setPinError('');
-      setPinSavedMsg('');
       setBackupMsg('');
       setFolderMsg('');
-      setMathChallenge(null);
-      setMathInput('');
-      setMathError('');
       setPersonalWordsState(loadPersonalWords());
       dialog.showModal();
     } else if (!isOpen && dialog.open) {
@@ -146,42 +116,6 @@ export function ParentSettingsModal({
       dialog.removeEventListener('pointerup', onPointerUp);
     };
   }, []);
-
-  const handleUnlock = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (pinInput === getParentPin()) {
-      setIsUnlocked(true);
-      setPinError('');
-      setPinInput('');
-    } else {
-      setPinError('Incorrect PIN.');
-    }
-  };
-
-  const openMathChallenge = () => {
-    const a = 13 + Math.floor(Math.random() * 7); // 13..19
-    const b = 6 + Math.floor(Math.random() * 4); // 6..9
-    const c = 5 + Math.floor(Math.random() * 11); // 5..15
-    setMathChallenge({ a, b, c, answer: a * b + c });
-    setMathInput('');
-    setMathError('');
-    setPinError('');
-  };
-
-  const handleResetPinViaMath = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!mathChallenge) return;
-    if (Number.parseInt(mathInput.trim(), 10) === mathChallenge.answer) {
-      setParentPin('1234');
-      setMathChallenge(null);
-      setMathInput('');
-      setMathError('');
-      setIsUnlocked(true);
-      setPinSavedMsg('PIN reset to 1234 — you can set a new one below.');
-    } else {
-      setMathError('Not quite — try again!');
-    }
-  };
 
   const handleAddContact = (e: React.FormEvent) => {
     e.preventDefault();
@@ -218,19 +152,6 @@ export function ParentSettingsModal({
     const next = removePersonalWord(word);
     setPersonalWordsState(next);
     onPersonalWordsChanged(next);
-  };
-
-  const handleChangePin = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!/^\d{4}$/.test(nextPin)) {
-      setPinSavedMsg('PIN must be 4 digits.');
-      return;
-    }
-    setParentPin(nextPin);
-    setNextPin('');
-    onSettingsChanged();
-    setPinSavedMsg('PIN updated!');
-    window.setTimeout(() => setPinSavedMsg(''), 2500);
   };
 
   const handleChooseFolder = async () => {
@@ -287,10 +208,7 @@ export function ParentSettingsModal({
       ref={dialogRef}
       closedby="any"
       aria-labelledby="parent-settings-title"
-      onClose={() => {
-        setIsUnlocked(false);
-        onClose();
-      }}
+      onClose={onClose}
       style={{
         backgroundColor: 'var(--page-bg)',
         color: 'var(--ink)',
@@ -318,138 +236,8 @@ export function ParentSettingsModal({
         </button>
       </div>
 
-      {!isUnlocked ? (
-        mathChallenge ? (
-          /* Grown-Up Math Challenge for PIN Reset */
-          <form onSubmit={handleResetPinViaMath} className="mt-6 space-y-4">
-            <p className="text-sm font-medium" style={{ color: 'var(--ink-muted)' }}>
-              Solve this grown-up math problem to reset your PIN back to <strong>1234</strong> and
-              unlock settings:
-            </p>
-
-            <div
-              style={{
-                backgroundColor: 'var(--control-bg)',
-                borderColor: 'var(--toolbar-border)',
-              }}
-              className="rounded-2xl border px-4 py-3 text-center text-lg font-bold"
-            >
-              ({mathChallenge.a} × {mathChallenge.b}) + {mathChallenge.c} = ?
-            </div>
-
-            <div>
-              <label htmlFor="parent-math-input" className="mb-1.5 block text-sm font-bold">
-                Answer
-              </label>
-              <input
-                id="parent-math-input"
-                type="text"
-                inputMode="numeric"
-                autoFocus
-                value={mathInput}
-                onChange={(e) => {
-                  setMathInput(e.target.value.replace(/\D/g, ''));
-                  setMathError('');
-                }}
-                placeholder="Enter answer"
-                style={{
-                  backgroundColor: 'var(--control-bg)',
-                  borderColor: 'var(--toolbar-border)',
-                  color: 'var(--ink)',
-                }}
-                className="h-11 w-40 rounded-xl border px-4 text-center text-lg font-bold"
-              />
-              {mathError && (
-                <p className="mt-2 text-sm font-semibold text-red-600">{mathError}</p>
-              )}
-            </div>
-
-            <div className="flex justify-end gap-2.5 pt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setMathChallenge(null);
-                  setMathError('');
-                }}
-                style={{ backgroundColor: 'var(--control-bg)', color: 'var(--ink)' }}
-                className="h-10 cursor-pointer rounded-xl px-4 text-sm font-bold"
-              >
-                Back
-              </button>
-              <button
-                type="submit"
-                className="h-10 cursor-pointer rounded-xl bg-blue-600 px-5 text-sm font-bold text-white hover:bg-blue-700"
-              >
-                Reset PIN to 1234
-              </button>
-            </div>
-          </form>
-        ) : (
-          /* PIN Lock Screen */
-          <form onSubmit={handleUnlock} className="mt-6 space-y-4">
-            <p className="text-sm font-medium" style={{ color: 'var(--ink-muted)' }}>
-              Enter the 4-digit parent PIN to manage WhatsApp contacts, spellchecker options, and
-              backups.
-            </p>
-
-            <div>
-              <label htmlFor="parent-pin-input" className="mb-1.5 block text-sm font-bold">
-                4-Digit PIN
-              </label>
-              <input
-                id="parent-pin-input"
-                type="password"
-                inputMode="numeric"
-                maxLength={4}
-                autoFocus
-                value={pinInput}
-                onChange={(e) => {
-                  setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4));
-                  setPinError('');
-                }}
-                placeholder="••••"
-                style={{
-                  backgroundColor: 'var(--control-bg)',
-                  borderColor: 'var(--toolbar-border)',
-                  color: 'var(--ink)',
-                }}
-                className="h-12 w-40 rounded-xl border px-4 text-center text-2xl font-bold tracking-[0.5em]"
-              />
-              {pinError && <p className="mt-2 text-sm font-semibold text-red-600">{pinError}</p>}
-            </div>
-
-            <div className="flex items-center justify-between gap-2.5 pt-2">
-              <button
-                type="button"
-                onClick={openMathChallenge}
-                style={{ color: 'var(--ink-muted)' }}
-                className="cursor-pointer text-xs font-semibold underline decoration-dotted hover:opacity-80"
-              >
-                Forgot PIN?
-              </button>
-
-              <div className="flex gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => dialogRef.current?.close()}
-                  style={{ backgroundColor: 'var(--control-bg)', color: 'var(--ink)' }}
-                  className="h-10 cursor-pointer rounded-xl px-4 text-sm font-bold"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="h-10 cursor-pointer rounded-xl bg-blue-600 px-5 text-sm font-bold text-white hover:bg-blue-700"
-                >
-                  Unlock
-                </button>
-              </div>
-            </div>
-          </form>
-        )
-      ) : (
-        /* Unlocked Settings Panel */
-        <div className="mt-5 max-h-[70vh] space-y-6 overflow-y-auto pr-1">
+      {/* Settings Panel */}
+      <div className="mt-5 max-h-[70vh] space-y-6 overflow-y-auto pr-1">
           {/* 1. Pre-Approved WhatsApp Contacts */}
           <section className="space-y-3">
             <h3 className="text-base font-bold">Pre-Approved WhatsApp Contacts</h3>
@@ -601,40 +389,7 @@ export function ParentSettingsModal({
 
           <hr style={{ borderColor: 'var(--toolbar-border)' }} />
 
-          {/* 3. Change 4-Digit PIN */}
-          <section className="space-y-2">
-            <h3 className="flex items-center gap-2 text-base font-bold">
-              <KeyRound className="h-4 w-4" aria-hidden="true" />
-              <span>Change Parent PIN</span>
-            </h3>
-            <form onSubmit={handleChangePin} className="flex flex-wrap items-center gap-2">
-              <input
-                type="password"
-                inputMode="numeric"
-                maxLength={4}
-                value={nextPin}
-                onChange={(e) => setNextPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                placeholder="New 4-digit PIN"
-                aria-label="New 4-digit PIN"
-                style={{ backgroundColor: 'var(--control-bg)', color: 'var(--ink)' }}
-                className="h-10 w-40 rounded-xl px-3 text-sm font-bold tracking-widest"
-              />
-              <button
-                type="submit"
-                style={{ backgroundColor: 'var(--control-bg)', color: 'var(--ink)' }}
-                className="h-10 cursor-pointer rounded-xl px-4 text-sm font-bold hover:opacity-85"
-              >
-                Save PIN
-              </button>
-              {pinSavedMsg && (
-                <span className="text-xs font-bold text-emerald-600">{pinSavedMsg}</span>
-              )}
-            </form>
-          </section>
-
-          <hr style={{ borderColor: 'var(--toolbar-border)' }} />
-
-          {/* 4. Folder Auto-Save & Backup */}
+          {/* 3. Folder Auto-Save & Backup */}
           <section className="space-y-3">
             <h3 className="flex items-center gap-2 text-base font-bold">
               <FolderSync className="h-4 w-4" aria-hidden="true" />
@@ -760,7 +515,6 @@ export function ParentSettingsModal({
             )}
           </section>
         </div>
-      )}
     </dialog>
   );
 }
