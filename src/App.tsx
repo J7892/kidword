@@ -121,7 +121,6 @@ export function App() {
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isFocusMode, setIsFocusMode] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
   const [clickedSpellError, setClickedSpellError] = useState<ClickedSpellError | null>(null);
   const [contacts, setContacts] = useState<WhatsAppContact[]>(() => loadWhatsAppContacts());
   const [isParentSettingsOpen, setIsParentSettingsOpen] = useState(false);
@@ -535,15 +534,6 @@ export function App() {
     }
   }, [theme]);
 
-  // Sync browser Fullscreen API state
-  useEffect(() => {
-    const handleFullscreenChange = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
-    };
-    document.addEventListener('fullscreenchange', handleFullscreenChange);
-    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
-  }, []);
-
   // Close inline title emoji picker on outside click or Escape
   useEffect(() => {
     if (!isPageEmojiOpen) return;
@@ -863,18 +853,6 @@ export function App() {
     [runSpellCheckForSurface]
   );
 
-  const toggleFullscreen = async () => {
-    try {
-      if (!document.fullscreenElement) {
-        await document.documentElement.requestFullscreen();
-      } else {
-        await document.exitFullscreen();
-      }
-    } catch {
-      // Ignore if fullscreen is blocked by browser policy
-    }
-  };
-
   return (
     <div className="min-h-screen flex flex-col">
       {!isFocusMode ? (
@@ -888,8 +866,6 @@ export function App() {
           onOpenShare={() => setIsShareOpen(true)}
           onExportStory={handleExportStoryRtf}
           onEnableFocusMode={() => setIsFocusMode(true)}
-          isFullscreen={isFullscreen}
-          onToggleFullscreen={toggleFullscreen}
         />
       ) : (
         <button

@@ -8,8 +8,6 @@ import {
   Download,
   EyeOff,
   Italic,
-  Maximize2,
-  Minimize2,
   Plus,
   Redo2,
   Share2,
@@ -64,8 +62,6 @@ interface ToolbarProps {
   onOpenShare: () => void;
   onExportStory: () => void;
   onEnableFocusMode: () => void;
-  isFullscreen: boolean;
-  onToggleFullscreen: () => void;
 }
 
 export function Toolbar({
@@ -78,8 +74,6 @@ export function Toolbar({
   onOpenShare,
   onExportStory,
   onEnableFocusMode,
-  isFullscreen,
-  onToggleFullscreen,
 }: ToolbarProps) {
   const [isFormatOpen, setIsFormatOpen] = useState(false);
   const [isColorGridOpen, setIsColorGridOpen] = useState(false);
@@ -179,10 +173,10 @@ export function Toolbar({
       <div
         role="toolbar"
         aria-label="Writing tools"
-        className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-5"
+        className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-1.5 px-3 py-2 sm:px-4"
       >
         {/* Left Group: Stories, Undo/Redo, Collapsed Format & Colour */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           {/* My Stories Drawer & New Story Buttons */}
           <div className="flex items-center gap-1.5">
             <button
@@ -200,10 +194,10 @@ export function Toolbar({
               onClick={onCreateStory}
               title="Start a new blank story"
               style={{ backgroundColor: 'var(--control-bg)', color: 'var(--ink)' }}
-              className="flex h-10 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-sm font-bold transition hover:opacity-90"
+              className="flex h-10 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 text-sm font-bold transition hover:opacity-90"
             >
               <Plus className="h-4 w-4 stroke-[2.75]" aria-hidden="true" />
-              <span className="hidden sm:inline">New Story</span>
+              <span className="hidden sm:inline">New</span>
             </button>
           </div>
 
@@ -484,14 +478,14 @@ export function Toolbar({
           </div>
         </div>
 
-        {/* Right Group: Spark, Share, Focus & Fullscreen */}
-        <div className="flex flex-wrap items-center gap-2">
+        {/* Right Group: Spark, Export, Share & Focus */}
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={onOpenStorySpark}
             title="Story Spark Dice — roll for a fun story idea"
             style={{ backgroundColor: 'var(--control-bg)', color: 'var(--ink)' }}
-            className="flex h-10 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-sm font-semibold transition hover:opacity-90"
+            className="flex h-10 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 text-sm font-semibold transition hover:opacity-90"
           >
             <span aria-hidden="true">🎲</span>
             <span className="hidden md:inline">Spark</span>
@@ -502,7 +496,7 @@ export function Toolbar({
             onClick={onExportStory}
             title="Export story as Rich Text (.rtf) to open in Word, Pages, or Google Docs"
             style={{ backgroundColor: 'var(--control-bg)', color: 'var(--ink)' }}
-            className="flex h-10 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-sm font-semibold transition hover:opacity-90"
+            className="flex h-10 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 text-sm font-semibold transition hover:opacity-90"
           >
             <Download className="h-4 w-4" aria-hidden="true" />
             <span className="hidden sm:inline">Export</span>
@@ -512,7 +506,7 @@ export function Toolbar({
             type="button"
             onClick={onOpenShare}
             title="Share story on WhatsApp"
-            className="flex h-10 cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700"
+            className="flex h-10 cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-600 px-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700"
           >
             <Share2 className="h-4 w-4" aria-hidden="true" />
             <span className="hidden sm:inline">Share</span>
@@ -526,31 +520,10 @@ export function Toolbar({
             onClick={onEnableFocusMode}
             title="Focus Mode — hide tools while writing"
             style={{ backgroundColor: 'var(--control-bg)', color: 'var(--ink)' }}
-            className="flex h-10 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-sm font-semibold transition hover:opacity-90"
+            className="flex h-10 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 text-sm font-semibold transition hover:opacity-90"
           >
             <EyeOff className="h-4 w-4" aria-hidden="true" />
             <span>Focus</span>
-          </button>
-
-          {/* Full Screen */}
-          <button
-            type="button"
-            onClick={onToggleFullscreen}
-            aria-pressed={isFullscreen}
-            title={isFullscreen ? 'Exit Full Screen' : 'Full Screen'}
-            style={
-              isFullscreen
-                ? { backgroundColor: 'var(--control-active-bg)', color: 'var(--control-active-text)' }
-                : { backgroundColor: 'var(--control-bg)', color: 'var(--ink)' }
-            }
-            className="flex h-10 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-sm font-semibold transition hover:opacity-90"
-          >
-            {isFullscreen ? (
-              <Minimize2 className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <Maximize2 className="h-4 w-4" aria-hidden="true" />
-            )}
-            <span className="hidden sm:inline">{isFullscreen ? 'Exit Full' : 'Full Screen'}</span>
           </button>
         </div>
       </div>
