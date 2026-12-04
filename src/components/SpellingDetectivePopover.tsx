@@ -168,6 +168,7 @@ export function SpellingDetectivePopover({
   const [isEvaluating, setIsEvaluating] = useState(false);
   const [isShaking, setIsShaking] = useState(false);
   const [isSolved, setIsSolved] = useState(false);
+  const [hasAttemptedIncorrectly, setHasAttemptedIncorrectly] = useState(false);
 
   const [audioCandidates, setAudioCandidates] = useState<string[]>([]);
   const [showNotRightMenu, setShowNotRightMenu] = useState(false);
@@ -221,6 +222,7 @@ export function SpellingDetectivePopover({
       setIsEvaluating(false);
       setIsShaking(false);
       setIsSolved(false);
+      setHasAttemptedIncorrectly(false);
       setFeedbackMsg('');
 
       if (!nextTarget) {
@@ -478,6 +480,7 @@ export function SpellingDetectivePopover({
       }
 
       setSlots(nextSlots);
+      setHasAttemptedIncorrectly(true);
       setYellowClueLetters(Array.from(discoveredYellows));
       setFeedbackMsg(
         discoveredYellows.size > 0
@@ -510,6 +513,9 @@ export function SpellingDetectivePopover({
     if (!slot || slot.locked) return;
 
     const formatted = formatSlotChar(rawChar, slot.targetChar);
+    if (normalizeChar(formatted) !== normalizeChar(slot.targetChar)) {
+      setHasAttemptedIncorrectly(true);
+    }
     const nextSlots = slots.map((s, i) =>
       i === idx ? { ...s, value: formatted, flash: 'none' as const } : s
     );
@@ -605,7 +611,8 @@ export function SpellingDetectivePopover({
     }
   };
 
-  // Reveal 1 helpful letter per click while keeping at least 1 blank for the child
+  // Reveal 1 helpful letter per click while keeping at least 1 blank for the child.
+  // Prioritizes consonants first (empty boxes before already-typed guesses), then vowels.
   const handleRevealOneHint = () => {
     if (isSolved || isEvaluating) return;
     const unlockedIndices = slots
@@ -613,10 +620,14 @@ export function SpellingDetectivePopover({
       .filter((i) => i !== -1);
     if (unlockedIndices.length < 2) return;
 
-    const vowelIdx = unlockedIndices.find((i) =>
-      VOWELS.has(slots[i].targetChar.toLowerCase())
-    );
-    const pickIdx = vowelIdx ?? unlockedIndices[0];
+    const isConsonant = (ch: string) =>
+      /[a-zÀ-ÖØ-öø-ÿ]/i.test(ch) && !VOWELS.has(ch.toLowerCase());
+
+    const pickIdx =
+      unlockedIndices.find((i) => !slots[i].value && isConsonant(slots[i].targetChar)) ??
+      unlockedIndices.find((i) => isConsonant(slots[i].targetChar)) ??
+      unlockedIndices.find((i) => !slots[i].value) ??
+      unlockedIndices[0];
 
     const nextSlots = slots.map((s, i) =>
       i === pickIdx
@@ -924,7 +935,7 @@ export function SpellingDetectivePopover({
                 <span>Hear the word</span>
               </button>
 
-              {unlockedCount >= 2 && (
+              {hasAttemptedIncorrectly && unlockedCount >= 2 && (
                 <button
                   type="button"
                   onClick={handleRevealOneHint}
