@@ -5,6 +5,7 @@ import {
   BookOpen,
   Check,
   ChevronDown,
+  Download,
   EyeOff,
   Italic,
   Maximize2,
@@ -61,6 +62,7 @@ interface ToolbarProps {
   onCreateStory: () => void;
   onOpenStorySpark: () => void;
   onOpenShare: () => void;
+  onExportStory: () => void;
   onEnableFocusMode: () => void;
   isFullscreen: boolean;
   onToggleFullscreen: () => void;
@@ -74,6 +76,7 @@ export function Toolbar({
   onCreateStory,
   onOpenStorySpark,
   onOpenShare,
+  onExportStory,
   onEnableFocusMode,
   isFullscreen,
   onToggleFullscreen,
@@ -492,6 +495,17 @@ export function Toolbar({
           >
             <span aria-hidden="true">🎲</span>
             <span className="hidden md:inline">Spark</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onExportStory}
+            title="Export story as Rich Text (.rtf) to open in Word, Pages, or Google Docs"
+            style={{ backgroundColor: 'var(--control-bg)', color: 'var(--ink)' }}
+            className="flex h-10 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-sm font-semibold transition hover:opacity-90"
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+            <span className="hidden sm:inline">Export</span>
           </button>
 
           <button

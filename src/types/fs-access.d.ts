@@ -2,18 +2,21 @@ interface FileSystemPermissionDescriptor {
   mode?: 'read' | 'readwrite';
 }
 
-interface DirectoryPickerOptions {
+interface SaveFilePickerOptions {
   id?: string;
-  mode?: 'read' | 'readwrite';
+  suggestedName?: string;
   startIn?: 'desktop' | 'documents' | 'downloads' | 'music' | 'pictures' | 'videos';
+  types?: Array<{
+    description?: string;
+    accept: Record<string, string[]>;
+  }>;
 }
 
-interface FileSystemDirectoryHandle {
+interface FileSystemFileHandle {
   queryPermission(descriptor?: FileSystemPermissionDescriptor): Promise<PermissionState>;
   requestPermission(descriptor?: FileSystemPermissionDescriptor): Promise<PermissionState>;
-  values(): AsyncIterableIterator<FileSystemHandle>;
 }
 
 interface Window {
-  showDirectoryPicker?: (options?: DirectoryPickerOptions) => Promise<FileSystemDirectoryHandle>;
+  showSaveFilePicker?: (options?: SaveFilePickerOptions) => Promise<FileSystemFileHandle>;
 }

@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Check,
   Download,
-  FolderOpen,
-  FolderSync,
+  FileCheck,
+  FilePlus2,
   Pencil,
   Plus,
   Shield,
@@ -12,7 +12,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import type { FolderSyncStatus } from '../App';
+import type { FileSyncStatus } from '../App';
 import type { StoryRecord } from '../db/storiesDb';
 import {
   applyBackupSettings,
@@ -35,12 +35,12 @@ interface ParentSettingsModalProps {
   onContactsChange: (next: WhatsAppContact[]) => void;
   onPersonalWordsChanged: (words: string[]) => void;
   onRestoreBackup: (backup: KidWordBackup) => Promise<void>;
-  folderSyncStatus: FolderSyncStatus;
-  folderName: string | null;
-  onConnectFolder: () => Promise<void>;
-  onReconnectFolder: () => Promise<boolean>;
-  onDisconnectFolder: () => Promise<void>;
-  onImportFromFolder: () => Promise<number>;
+  fileSyncStatus: FileSyncStatus;
+  syncFileName: string | null;
+  onConnectFile: () => Promise<void>;
+  onReconnectFile: () => Promise<boolean>;
+  onDisconnectFile: () => Promise<void>;
+  onImportFromFile: () => Promise<number>;
 }
 
 export function ParentSettingsModal({
@@ -51,12 +51,12 @@ export function ParentSettingsModal({
   onContactsChange,
   onPersonalWordsChanged,
   onRestoreBackup,
-  folderSyncStatus,
-  folderName,
-  onConnectFolder,
-  onReconnectFolder,
-  onDisconnectFolder,
-  onImportFromFolder,
+  fileSyncStatus,
+  syncFileName,
+  onConnectFile,
+  onReconnectFile,
+  onDisconnectFile,
+  onImportFromFile,
 }: ParentSettingsModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -154,35 +154,35 @@ export function ParentSettingsModal({
     onPersonalWordsChanged(next);
   };
 
-  const handleChooseFolder = async () => {
+  const handleChooseFile = async () => {
     setFolderMsg('');
     try {
-      await onConnectFolder();
-      setFolderMsg('Folder connected & all stories saved!');
+      await onConnectFile();
+      setFolderMsg('Save file connected & all stories saved!');
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
-      setFolderMsg(err instanceof Error ? err.message : 'Could not connect folder.');
+      setFolderMsg(err instanceof Error ? err.message : 'Could not connect save file.');
     }
   };
 
   const handleReconnect = async () => {
     setFolderMsg('');
-    const ok = await onReconnectFolder();
-    setFolderMsg(ok ? 'Folder reconnected & synced!' : 'Permission was not granted.');
+    const ok = await onReconnectFile();
+    setFolderMsg(ok ? 'Save file reconnected & synced!' : 'Permission was not granted.');
   };
 
-  const handleLoadFromFolder = async () => {
+  const handleLoadFromFile = async () => {
     setFolderMsg('');
     try {
-      const count = await onImportFromFolder();
+      const count = await onImportFromFile();
       setPersonalWordsState(loadPersonalWords());
       setFolderMsg(
         count > 0
-          ? `Loaded ${count} ${count === 1 ? 'story' : 'stories'} from folder!`
-          : 'No saved story files found in that folder.'
+          ? `Loaded ${count} ${count === 1 ? 'story' : 'stories'} from file!`
+          : 'No saved stories found in that file.'
       );
     } catch (err) {
-      setFolderMsg(err instanceof Error ? err.message : 'Could not read from folder.');
+      setFolderMsg(err instanceof Error ? err.message : 'Could not read from save file.');
     }
   };
 
@@ -389,39 +389,39 @@ export function ParentSettingsModal({
 
           <hr style={{ borderColor: 'var(--toolbar-border)' }} />
 
-          {/* 3. Folder Auto-Save & Backup */}
+          {/* 3. Single-File Auto-Save */}
           <section className="space-y-3">
             <h3 className="flex items-center gap-2 text-base font-bold">
-              <FolderSync className="h-4 w-4" aria-hidden="true" />
-              <span>Auto-Save Folder</span>
+              <FileCheck className="h-4 w-4" aria-hidden="true" />
+              <span>Auto-Save File</span>
             </h3>
             <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
-              Save each story automatically as its own file in a folder on your computer (like Documents or iCloud Drive) so stories stay safe even if browser data is cleared.
+              Automatically save all your stories and settings into a single file on your computer (like Documents or iCloud Drive) so everything stays safe even if browser data is cleared.
             </p>
 
-            {folderSyncStatus === 'unsupported' ? (
+            {fileSyncStatus === 'unsupported' ? (
               <p className="rounded-xl border px-3 py-2 text-xs font-semibold" style={{ borderColor: 'var(--toolbar-border)', color: 'var(--ink-muted)' }}>
-                Folder Auto-Save is available in Chrome and Edge on desktop/Android. Use Export Backup below in this browser.
+                Auto-Save File is available in Chrome and Edge on desktop/Android. Use Export Backup below in this browser.
               </p>
             ) : (
               <div className="space-y-2.5">
-                {folderSyncStatus === 'connected' && (
+                {fileSyncStatus === 'connected' && (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2">
                     <span className="text-xs font-bold text-emerald-700">
-                      Auto-saving to: <span className="underline">{folderName}</span>
+                      Auto-saving to: <span className="underline">{syncFileName}</span>
                     </span>
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => void handleLoadFromFolder()}
+                        onClick={() => void handleLoadFromFile()}
                         style={{ backgroundColor: 'var(--control-bg)', color: 'var(--ink)' }}
                         className="cursor-pointer rounded-lg px-2.5 py-1 text-xs font-bold hover:opacity-85"
                       >
-                        Load from Folder
+                        Load from File
                       </button>
                       <button
                         type="button"
-                        onClick={() => void onDisconnectFolder()}
+                        onClick={() => void onDisconnectFile()}
                         className="flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold text-red-600 hover:bg-red-500/10"
                       >
                         <Unplug className="h-3.5 w-3.5" aria-hidden="true" />
@@ -431,10 +431,10 @@ export function ParentSettingsModal({
                   </div>
                 )}
 
-                {folderSyncStatus === 'needs-permission' && (
+                {fileSyncStatus === 'needs-permission' && (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2">
                     <span className="text-xs font-bold text-amber-800">
-                      Folder “{folderName}” needs permission to resume auto-save.
+                      File “{syncFileName}” needs permission to resume auto-save.
                     </span>
                     <div className="flex items-center gap-2">
                       <button
@@ -446,7 +446,7 @@ export function ParentSettingsModal({
                       </button>
                       <button
                         type="button"
-                        onClick={() => void onDisconnectFolder()}
+                        onClick={() => void onDisconnectFile()}
                         className="cursor-pointer rounded-lg px-2 py-1 text-xs font-bold text-red-600 hover:bg-red-500/10"
                       >
                         Disconnect
@@ -458,12 +458,12 @@ export function ParentSettingsModal({
                 <div className="flex flex-wrap items-center gap-2.5">
                   <button
                     type="button"
-                    onClick={() => void handleChooseFolder()}
+                    onClick={() => void handleChooseFile()}
                     style={{ backgroundColor: 'var(--control-bg)', color: 'var(--ink)' }}
                     className="flex h-10 cursor-pointer items-center gap-2 rounded-xl px-4 text-sm font-bold hover:opacity-85"
                   >
-                    <FolderOpen className="h-4 w-4" aria-hidden="true" />
-                    <span>{folderSyncStatus === 'unconfigured' ? 'Choose Save Folder' : 'Change Folder'}</span>
+                    <FilePlus2 className="h-4 w-4" aria-hidden="true" />
+                    <span>{fileSyncStatus === 'unconfigured' ? 'Choose Save File' : 'Change File'}</span>
                   </button>
                 </div>
 
