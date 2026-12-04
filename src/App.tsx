@@ -8,7 +8,18 @@ import Underline from '@tiptap/extension-underline';
 import TextStyle from '@tiptap/extension-text-style';
 import Color from '@tiptap/extension-color';
 import FontFamily from '@tiptap/extension-font-family';
-import { Check, ChevronDown, ChevronUp, Eye, FolderSync, Settings, Sparkles, X } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Eye,
+  Folder,
+  FolderCheck,
+  FolderSync,
+  Settings,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import { ParentSettingsModal } from './components/ParentSettingsModal';
 import { SpellingDetectivePopover } from './components/SpellingDetectivePopover';
 import { StoriesDrawer } from './components/StoriesDrawer';
@@ -1092,6 +1103,44 @@ export function App() {
               )}
               <span>{saveStatus === 'saving' ? 'Saving...' : 'Saved'}</span>
             </span>
+          </>
+        )}
+        {folderSyncStatus !== 'unsupported' && (
+          <>
+            <span aria-hidden="true">•</span>
+            <button
+              type="button"
+              onClick={() => {
+                if (folderSyncStatus === 'needs-permission') {
+                  void handleReconnectFolder();
+                } else {
+                  void handleOpenParentSettings();
+                }
+              }}
+              aria-label={
+                folderSyncStatus === 'connected'
+                  ? `Auto-saving to folder ${folderName || ''}`
+                  : folderSyncStatus === 'needs-permission'
+                    ? `Reconnect folder ${folderName || ''}`
+                    : 'External folder not connected'
+              }
+              title={
+                folderSyncStatus === 'connected'
+                  ? `Auto-saving to folder: ${folderName || 'Connected'}`
+                  : folderSyncStatus === 'needs-permission'
+                    ? `Folder "${folderName || ''}" needs permission — click to reconnect`
+                    : 'External folder not connected (open Parent Settings to set up)'
+              }
+              className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full transition hover:bg-black/10"
+            >
+              {folderSyncStatus === 'connected' ? (
+                <FolderCheck className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+              ) : folderSyncStatus === 'needs-permission' ? (
+                <FolderSync className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
+              ) : (
+                <Folder className="h-3.5 w-3.5 opacity-45" aria-hidden="true" />
+              )}
+            </button>
           </>
         )}
         <span aria-hidden="true">•</span>
