@@ -47,6 +47,7 @@ import {
   type ClickedSpellError,
 } from './extensions/SpellCheck';
 import {
+  applyBackupSettings,
   loadWhatsAppContacts,
   saveWhatsAppContacts,
   type KidWordBackup,
@@ -58,6 +59,7 @@ import {
   clearSavedFileHandle,
   getSavedFileHandle,
   isFileSystemAccessSupported,
+  pickExistingSyncFile,
   pickSyncFile,
   queryFilePermission,
   readLibraryFromFile,
@@ -763,6 +765,31 @@ export function App() {
     return backup.stories.length;
   }, [loadStoryIntoEditor, reloadWorkerPersonalWords]);
 
+  const handleOpenExistingFile = useCallback(async (): Promise<number> => {
+    const handle = await pickExistingSyncFile();
+    const backup = await readLibraryFromFile(handle);
+    applyBackupSettings(backup.settings);
+    if (backup.stories.length > 0) {
+      await clearAllStories();
+      for (const story of backup.stories) {
+        await saveStory({ ...story, theme: 'warm-paper' });
+      }
+      const all = await getAllStories();
+      setStories(all);
+      if (all[0]) {
+        loadStoryIntoEditor(all[0]);
+      }
+    }
+    setContacts(backup.settings.whatsappContacts);
+    reloadWorkerPersonalWords(backup.settings.personalWords);
+    fileHandleRef.current = handle;
+    fileConnectedRef.current = true;
+    setSyncFileName(handle.name);
+    setFileSyncStatus('connected');
+    setIsReconnectDismissed(false);
+    return backup.stories.length;
+  }, [loadStoryIntoEditor, reloadWorkerPersonalWords]);
+
   const handleExportStoryRtf = useCallback(() => {
     const html = editor?.getHTML() ?? activeStoryRef.current?.htmlContent ?? '<p></p>';
     downloadStoryAsRtf(latestRef.current.title, html);
@@ -1150,6 +1177,7 @@ export function App() {
         fileSyncStatus={fileSyncStatus}
         syncFileName={syncFileName}
         onConnectFile={handleConnectFile}
+        onOpenExistingFile={handleOpenExistingFile}
         onReconnectFile={handleReconnectFile}
         onDisconnectFile={handleDisconnectFile}
         onImportFromFile={handleImportFromFile}

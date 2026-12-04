@@ -118,6 +118,35 @@ export async function pickSyncFile(): Promise<FileSystemFileHandle> {
   return handle;
 }
 
+export async function pickExistingSyncFile(): Promise<FileSystemFileHandle> {
+  if (!window.showOpenFilePicker) {
+    throw new Error('Opening an existing file is not supported in this browser.');
+  }
+  const [handle] = await window.showOpenFilePicker({
+    id: 'kidword-library',
+    multiple: false,
+    startIn: 'documents',
+    types: [
+      {
+        description: 'Story Writer Library (.json)',
+        accept: { 'application/json': ['.json'] },
+      },
+    ],
+  });
+  if (!handle) {
+    throw new Error('No file selected.');
+  }
+  const perm = await queryFilePermission(handle);
+  if (perm !== 'granted') {
+    const req = await requestFilePermission(handle);
+    if (req !== 'granted') {
+      throw new Error('Write permission is required to auto-save to this file.');
+    }
+  }
+  await saveFileHandle(handle);
+  return handle;
+}
+
 export function getCurrentSettingsSnapshot(): KidWordBackup['settings'] {
   return {
     whatsappContacts: loadWhatsAppContacts(),

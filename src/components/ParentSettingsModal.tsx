@@ -4,6 +4,7 @@ import {
   Download,
   FileCheck,
   FilePlus2,
+  FolderOpen,
   Pencil,
   Plus,
   Shield,
@@ -38,6 +39,7 @@ interface ParentSettingsModalProps {
   fileSyncStatus: FileSyncStatus;
   syncFileName: string | null;
   onConnectFile: () => Promise<void>;
+  onOpenExistingFile: () => Promise<number>;
   onReconnectFile: () => Promise<boolean>;
   onDisconnectFile: () => Promise<void>;
   onImportFromFile: () => Promise<number>;
@@ -54,6 +56,7 @@ export function ParentSettingsModal({
   fileSyncStatus,
   syncFileName,
   onConnectFile,
+  onOpenExistingFile,
   onReconnectFile,
   onDisconnectFile,
   onImportFromFile,
@@ -162,6 +165,22 @@ export function ParentSettingsModal({
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
       setFolderMsg(err instanceof Error ? err.message : 'Could not connect save file.');
+    }
+  };
+
+  const handleOpenExisting = async () => {
+    setFolderMsg('');
+    try {
+      const count = await onOpenExistingFile();
+      setPersonalWordsState(loadPersonalWords());
+      setFolderMsg(
+        count > 0
+          ? `Loaded ${count} ${count === 1 ? 'story' : 'stories'} & connected auto-save!`
+          : 'Save file connected!'
+      );
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      setFolderMsg(err instanceof Error ? err.message : 'Could not open save file.');
     }
   };
 
@@ -463,7 +482,17 @@ export function ParentSettingsModal({
                     className="flex h-10 cursor-pointer items-center gap-2 rounded-xl px-4 text-sm font-bold hover:opacity-85"
                   >
                     <FilePlus2 className="h-4 w-4" aria-hidden="true" />
-                    <span>{fileSyncStatus === 'unconfigured' ? 'Choose Save File' : 'Change File'}</span>
+                    <span>{fileSyncStatus === 'unconfigured' ? 'Create Save File' : 'Change File'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleOpenExisting()}
+                    style={{ backgroundColor: 'var(--control-bg)', color: 'var(--ink)' }}
+                    className="flex h-10 cursor-pointer items-center gap-2 rounded-xl px-4 text-sm font-bold hover:opacity-85"
+                  >
+                    <FolderOpen className="h-4 w-4" aria-hidden="true" />
+                    <span>Open Existing Save File</span>
                   </button>
                 </div>
 
