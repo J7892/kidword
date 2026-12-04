@@ -8,7 +8,7 @@ import Underline from '@tiptap/extension-underline';
 import TextStyle from '@tiptap/extension-text-style';
 import Color from '@tiptap/extension-color';
 import FontFamily from '@tiptap/extension-font-family';
-import { Check, ChevronDown, ChevronUp, Eye, Settings, Sparkles, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, Eye, FolderSync, Settings, Sparkles, X } from 'lucide-react';
 import { ParentSettingsModal } from './components/ParentSettingsModal';
 import { SpellingDetectivePopover } from './components/SpellingDetectivePopover';
 import { StoriesDrawer } from './components/StoriesDrawer';
@@ -42,6 +42,20 @@ import {
   type WhatsAppContact,
 } from './utils/parentSettings';
 import { addPersonalWord, loadPersonalWords } from './utils/spellSettings';
+import {
+  clearSavedDirectoryHandle,
+  deleteStoryFromDirectory,
+  getSavedDirectoryHandle,
+  isFileSystemAccessSupported,
+  pickSyncDirectory,
+  queryDirectoryPermission,
+  readBackupFromDirectory,
+  requestDirectoryPermission,
+  requestPersistentStorage,
+  syncAllToDirectory,
+  syncSettingsToDirectory,
+  syncStoryToDirectory,
+} from './utils/folderSync';
 import type {
   SpellTargetSurface,
   SpellWorkerRequest,
@@ -49,6 +63,7 @@ import type {
 } from './workers/spellcheck.worker';
 
 type SaveStatus = 'idle' | 'saving' | 'saved';
+export type FolderSyncStatus = 'unsupported' | 'unconfigured' | 'connected' | 'needs-permission';
 
 function countWords(text: string): number {
   const trimmed = text.trim();
@@ -108,8 +123,15 @@ export function App() {
   const [wordCount, setWordCount] = useState(0);
   const [isBodyEmpty, setIsBodyEmpty] = useState(true);
   const [isPageEmojiOpen, setIsPageEmojiOpen] = useState(false);
+  const [folderSyncStatus, setFolderSyncStatus] = useState<FolderSyncStatus>(() =>
+    isFileSystemAccessSupported() ? 'unconfigured' : 'unsupported'
+  );
+  const [folderName, setFolderName] = useState<string | null>(null);
+  const [isReconnectDismissed, setIsReconnectDismissed] = useState(false);
 
   const pageEmojiRef = useRef<HTMLDivElement | null>(null);
+  const folderHandleRef = useRef<FileSystemDirectoryHandle | null>(null);
+  const folderConnectedRef = useRef(false);
   const titleEditorRef = useRef<Editor | null>(null);
   const saveTimerRef = useRef<number | null>(null);
   const spellTimerRef = useRef<number | null>(null);
@@ -136,6 +158,28 @@ export function App() {
     latestRef.current = { title, theme, defaultFont };
   }, [title, theme, defaultFont]);
 
+  useEffect(() => {
+    folderConnectedRef.current = folderSyncStatus === 'connected';
+  }, [folderSyncStatus]);
+
+  const syncStoryIfConnected = useCallback((story: StoryRecord) => {
+    const handle = folderHandleRef.current;
+    if (!handle || !folderConnectedRef.current) return;
+    void syncStoryToDirectory(handle, story).catch(() => {
+      folderConnectedRef.current = false;
+      setFolderSyncStatus('needs-permission');
+    });
+  }, []);
+
+  const syncSettingsIfConnected = useCallback(() => {
+    const handle = folderHandleRef.current;
+    if (!handle || !folderConnectedRef.current) return;
+    void syncSettingsToDirectory(handle).catch(() => {
+      folderConnectedRef.current = false;
+      setFolderSyncStatus('needs-permission');
+    });
+  }, []);
+
   const performSave = useCallback(
     async (
       storyToSave: StoryRecord,
@@ -155,6 +199,7 @@ export function App() {
         updatedAt: Date.now(),
       };
       await saveStory(updated);
+      syncStoryIfConnected(updated);
       if (activeStoryRef.current?.id === updated.id) {
         activeStoryRef.current = updated;
         setActiveStory(updated);
@@ -165,7 +210,7 @@ export function App() {
       });
       setSaveStatus('saved');
     },
-    []
+    [syncStoryIfConnected]
   );
 
   const scheduleSaveRef = useRef<() => void>(() => {});
@@ -404,6 +449,32 @@ export function App() {
     };
   }, [editor, runSpellCheckNow]);
 
+  // Request persistent IndexedDB storage and check saved auto-save folder handle on startup
+  useEffect(() => {
+    void requestPersistentStorage();
+    if (!isFileSystemAccessSupported()) return;
+
+    let cancelled = false;
+    void getSavedDirectoryHandle().then(async (handle) => {
+      if (cancelled || !handle) return;
+      folderHandleRef.current = handle;
+      setFolderName(handle.name);
+      const perm = await queryDirectoryPermission(handle);
+      if (cancelled) return;
+      if (perm === 'granted') {
+        folderConnectedRef.current = true;
+        setFolderSyncStatus('connected');
+      } else {
+        folderConnectedRef.current = false;
+        setFolderSyncStatus('needs-permission');
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Initialize IndexedDB stories once editor is ready
   useEffect(() => {
     if (!editor) return;
@@ -550,6 +621,7 @@ export function App() {
   const handleAddPersonalWord = useCallback(
     (word: string) => {
       addPersonalWord(word);
+      syncSettingsIfConnected();
       const worker = spellWorkerRef.current;
       if (worker) {
         const msg: SpellWorkerRequest = { type: 'add-word', word };
@@ -557,7 +629,7 @@ export function App() {
       }
       runSpellCheckNow();
     },
-    [runSpellCheckNow]
+    [runSpellCheckNow, syncSettingsIfConnected]
   );
 
   const handleReplaceSpellWord = useCallback(
@@ -622,10 +694,82 @@ export function App() {
     worker.postMessage(msg);
   }, []);
 
-  const handleContactsChange = useCallback((next: WhatsAppContact[]) => {
-    setContacts(next);
-    saveWhatsAppContacts(next);
+  const handleContactsChange = useCallback(
+    (next: WhatsAppContact[]) => {
+      setContacts(next);
+      saveWhatsAppContacts(next);
+      syncSettingsIfConnected();
+    },
+    [syncSettingsIfConnected]
+  );
+
+  const handleConnectFolder = useCallback(async () => {
+    const handle = await pickSyncDirectory();
+    folderHandleRef.current = handle;
+    folderConnectedRef.current = true;
+    setFolderName(handle.name);
+    setFolderSyncStatus('connected');
+    setIsReconnectDismissed(false);
+    const all = await getAllStories();
+    await syncAllToDirectory(handle, all);
   }, []);
+
+  const handleReconnectFolder = useCallback(async (): Promise<boolean> => {
+    const handle = folderHandleRef.current ?? (await getSavedDirectoryHandle());
+    if (!handle) {
+      setFolderSyncStatus('unconfigured');
+      return false;
+    }
+    const perm = await requestDirectoryPermission(handle);
+    if (perm === 'granted') {
+      folderHandleRef.current = handle;
+      folderConnectedRef.current = true;
+      setFolderName(handle.name);
+      setFolderSyncStatus('connected');
+      setIsReconnectDismissed(false);
+      const all = await getAllStories();
+      await syncAllToDirectory(handle, all);
+      return true;
+    }
+    return false;
+  }, []);
+
+  const handleDisconnectFolder = useCallback(async () => {
+    await clearSavedDirectoryHandle();
+    folderHandleRef.current = null;
+    folderConnectedRef.current = false;
+    setFolderName(null);
+    setFolderSyncStatus(isFileSystemAccessSupported() ? 'unconfigured' : 'unsupported');
+  }, []);
+
+  const handleImportFromFolder = useCallback(async (): Promise<number> => {
+    const handle = folderHandleRef.current;
+    if (!handle) return 0;
+    const perm = await queryDirectoryPermission(handle);
+    if (perm !== 'granted') {
+      const req = await requestDirectoryPermission(handle);
+      if (req !== 'granted') return 0;
+    }
+    const { stories: folderStories, settings } = await readBackupFromDirectory(handle);
+    if (folderStories.length === 0 && !settings) return 0;
+    if (folderStories.length > 0) {
+      await clearAllStories();
+      for (const story of folderStories) {
+        await saveStory({ ...story, theme: 'warm-paper' });
+      }
+      const all = await getAllStories();
+      setStories(all);
+      if (all[0]) {
+        loadStoryIntoEditor(all[0]);
+      }
+    }
+    if (settings) {
+      setContacts(settings.whatsappContacts);
+      saveWhatsAppContacts(settings.whatsappContacts);
+      reloadWorkerPersonalWords(settings.personalWords);
+    }
+    return folderStories.length;
+  }, [loadStoryIntoEditor, reloadWorkerPersonalWords]);
 
   const handleRestoreBackup = useCallback(
     async (backup: KidWordBackup) => {
@@ -649,6 +793,12 @@ export function App() {
       setContacts(backup.settings.whatsappContacts);
       reloadWorkerPersonalWords(backup.settings.personalWords);
       loadStoryIntoEditor(all[0]);
+      if (folderHandleRef.current && folderConnectedRef.current) {
+        void syncAllToDirectory(folderHandleRef.current, all, backup.settings).catch(() => {
+          folderConnectedRef.current = false;
+          setFolderSyncStatus('needs-permission');
+        });
+      }
     },
     [loadStoryIntoEditor, reloadWorkerPersonalWords]
   );
@@ -657,6 +807,7 @@ export function App() {
     await flushPendingSave();
     const fresh = createBlankStory(theme, defaultFont);
     await saveStory(fresh);
+    syncStoryIfConnected(fresh);
     const updatedList = await getAllStories();
     setStories(updatedList);
     loadStoryIntoEditor(fresh);
@@ -669,6 +820,7 @@ export function App() {
     if (!target) return;
     const updated: StoryRecord = { ...target, icon };
     await saveStory(updated);
+    syncStoryIfConnected(updated);
     setStories(all.map((s) => (s.id === storyId ? updated : s)));
     if (activeStoryRef.current?.id === storyId) {
       activeStoryRef.current = updated;
@@ -684,10 +836,17 @@ export function App() {
       saveTimerRef.current = null;
     }
     await deleteStory(storyId);
+    if (folderHandleRef.current && folderConnectedRef.current) {
+      void deleteStoryFromDirectory(folderHandleRef.current, storyId).catch(() => {
+        folderConnectedRef.current = false;
+        setFolderSyncStatus('needs-permission');
+      });
+    }
     let remaining = await getAllStories();
     if (remaining.length === 0) {
       const fresh = createBlankStory(theme, defaultFont);
       await saveStory(fresh);
+      syncStoryIfConnected(fresh);
       remaining = [fresh];
     }
     setStories(remaining);
@@ -753,6 +912,43 @@ export function App() {
 
       {/* Centered, generous writing canvas */}
       <main className="flex-1 px-3 py-6 sm:px-6 sm:py-10">
+        {/* 1-Click Folder Auto-Save Reconnect Banner */}
+        {folderSyncStatus === 'needs-permission' && !isReconnectDismissed && (
+          <div
+            style={{
+              backgroundColor: 'var(--toolbar-bg)',
+              borderColor: 'var(--toolbar-border)',
+              color: 'var(--ink)',
+            }}
+            className="no-print mx-auto mb-4 flex w-full max-w-[780px] flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-2.5 shadow-sm backdrop-blur-sm"
+          >
+            <div className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+              <FolderSync className="h-4 w-4 shrink-0 text-blue-600" aria-hidden="true" />
+              <span className="truncate">
+                Tap once to keep auto-saving stories to <strong>{folderName || 'your folder'}</strong>.
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void handleReconnectFolder()}
+                className="cursor-pointer rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-blue-700"
+              >
+                Reconnect Folder
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsReconnectDismissed(true)}
+                aria-label="Dismiss reconnect banner"
+                style={{ color: 'var(--ink-muted)' }}
+                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg transition hover:bg-black/10"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Collapsible Pinned Story Idea Banner */}
         {pinnedIdea && (
           <div
@@ -930,8 +1126,18 @@ export function App() {
         stories={stories}
         contacts={contacts}
         onContactsChange={handleContactsChange}
-        onPersonalWordsChanged={reloadWorkerPersonalWords}
+        onPersonalWordsChanged={(words) => {
+          reloadWorkerPersonalWords(words);
+          syncSettingsIfConnected();
+        }}
         onRestoreBackup={handleRestoreBackup}
+        folderSyncStatus={folderSyncStatus}
+        folderName={folderName}
+        onConnectFolder={handleConnectFolder}
+        onReconnectFolder={handleReconnectFolder}
+        onDisconnectFolder={handleDisconnectFolder}
+        onImportFromFolder={handleImportFromFolder}
+        onSettingsChanged={syncSettingsIfConnected}
       />
 
       {/* WhatsApp Share Modal */}

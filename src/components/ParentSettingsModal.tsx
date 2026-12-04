@@ -2,14 +2,18 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Check,
   Download,
+  FolderOpen,
+  FolderSync,
   KeyRound,
   Pencil,
   Plus,
   Shield,
   Trash2,
+  Unplug,
   Upload,
   X,
 } from 'lucide-react';
+import type { FolderSyncStatus } from '../App';
 import type { StoryRecord } from '../db/storiesDb';
 import {
   applyBackupSettings,
@@ -34,6 +38,13 @@ interface ParentSettingsModalProps {
   onContactsChange: (next: WhatsAppContact[]) => void;
   onPersonalWordsChanged: (words: string[]) => void;
   onRestoreBackup: (backup: KidWordBackup) => Promise<void>;
+  folderSyncStatus: FolderSyncStatus;
+  folderName: string | null;
+  onConnectFolder: () => Promise<void>;
+  onReconnectFolder: () => Promise<boolean>;
+  onDisconnectFolder: () => Promise<void>;
+  onImportFromFolder: () => Promise<number>;
+  onSettingsChanged: () => void;
 }
 
 export function ParentSettingsModal({
@@ -44,6 +55,13 @@ export function ParentSettingsModal({
   onContactsChange,
   onPersonalWordsChanged,
   onRestoreBackup,
+  folderSyncStatus,
+  folderName,
+  onConnectFolder,
+  onReconnectFolder,
+  onDisconnectFolder,
+  onImportFromFolder,
+  onSettingsChanged,
 }: ParentSettingsModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -68,6 +86,7 @@ export function ParentSettingsModal({
 
   // Backup status
   const [backupMsg, setBackupMsg] = useState('');
+  const [folderMsg, setFolderMsg] = useState('');
 
   // Forgot PIN math challenge
   const [mathChallenge, setMathChallenge] = useState<{
@@ -89,6 +108,7 @@ export function ParentSettingsModal({
       setPinError('');
       setPinSavedMsg('');
       setBackupMsg('');
+      setFolderMsg('');
       setMathChallenge(null);
       setMathInput('');
       setMathError('');
@@ -208,8 +228,41 @@ export function ParentSettingsModal({
     }
     setParentPin(nextPin);
     setNextPin('');
+    onSettingsChanged();
     setPinSavedMsg('PIN updated!');
     window.setTimeout(() => setPinSavedMsg(''), 2500);
+  };
+
+  const handleChooseFolder = async () => {
+    setFolderMsg('');
+    try {
+      await onConnectFolder();
+      setFolderMsg('Folder connected & all stories saved!');
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      setFolderMsg(err instanceof Error ? err.message : 'Could not connect folder.');
+    }
+  };
+
+  const handleReconnect = async () => {
+    setFolderMsg('');
+    const ok = await onReconnectFolder();
+    setFolderMsg(ok ? 'Folder reconnected & synced!' : 'Permission was not granted.');
+  };
+
+  const handleLoadFromFolder = async () => {
+    setFolderMsg('');
+    try {
+      const count = await onImportFromFolder();
+      setPersonalWordsState(loadPersonalWords());
+      setFolderMsg(
+        count > 0
+          ? `Loaded ${count} ${count === 1 ? 'story' : 'stories'} from folder!`
+          : 'No saved story files found in that folder.'
+      );
+    } catch (err) {
+      setFolderMsg(err instanceof Error ? err.message : 'Could not read from folder.');
+    }
   };
 
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -581,7 +634,94 @@ export function ParentSettingsModal({
 
           <hr style={{ borderColor: 'var(--toolbar-border)' }} />
 
-          {/* 4. Backup & Restore (.json) */}
+          {/* 4. Folder Auto-Save & Backup */}
+          <section className="space-y-3">
+            <h3 className="flex items-center gap-2 text-base font-bold">
+              <FolderSync className="h-4 w-4" aria-hidden="true" />
+              <span>Auto-Save Folder</span>
+            </h3>
+            <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+              Save each story automatically as its own file in a folder on your computer (like Documents or iCloud Drive) so stories stay safe even if browser data is cleared.
+            </p>
+
+            {folderSyncStatus === 'unsupported' ? (
+              <p className="rounded-xl border px-3 py-2 text-xs font-semibold" style={{ borderColor: 'var(--toolbar-border)', color: 'var(--ink-muted)' }}>
+                Folder Auto-Save is available in Chrome and Edge on desktop/Android. Use Export Backup below in this browser.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {folderSyncStatus === 'connected' && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2">
+                    <span className="text-xs font-bold text-emerald-700">
+                      Auto-saving to: <span className="underline">{folderName}</span>
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleLoadFromFolder()}
+                        style={{ backgroundColor: 'var(--control-bg)', color: 'var(--ink)' }}
+                        className="cursor-pointer rounded-lg px-2.5 py-1 text-xs font-bold hover:opacity-85"
+                      >
+                        Load from Folder
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void onDisconnectFolder()}
+                        className="flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold text-red-600 hover:bg-red-500/10"
+                      >
+                        <Unplug className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Disconnect</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {folderSyncStatus === 'needs-permission' && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2">
+                    <span className="text-xs font-bold text-amber-800">
+                      Folder “{folderName}” needs permission to resume auto-save.
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleReconnect()}
+                        className="cursor-pointer rounded-lg bg-blue-600 px-3 py-1 text-xs font-bold text-white hover:bg-blue-700"
+                      >
+                        Reconnect
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void onDisconnectFolder()}
+                        className="cursor-pointer rounded-lg px-2 py-1 text-xs font-bold text-red-600 hover:bg-red-500/10"
+                      >
+                        Disconnect
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => void handleChooseFolder()}
+                    style={{ backgroundColor: 'var(--control-bg)', color: 'var(--ink)' }}
+                    className="flex h-10 cursor-pointer items-center gap-2 rounded-xl px-4 text-sm font-bold hover:opacity-85"
+                  >
+                    <FolderOpen className="h-4 w-4" aria-hidden="true" />
+                    <span>{folderSyncStatus === 'unconfigured' ? 'Choose Save Folder' : 'Change Folder'}</span>
+                  </button>
+                </div>
+
+                {folderMsg && (
+                  <p className="text-xs font-bold text-emerald-600">{folderMsg}</p>
+                )}
+              </div>
+            )}
+          </section>
+
+          <hr style={{ borderColor: 'var(--toolbar-border)' }} />
+
+          {/* 5. Backup & Restore (.json) */}
           <section className="space-y-2.5">
             <h3 className="text-base font-bold">Backup &amp; Restore</h3>
             <div className="flex flex-wrap items-center gap-2.5">
